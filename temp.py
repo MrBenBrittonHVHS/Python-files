@@ -97,11 +97,24 @@ print (f"I've added two, now it's {my_number}")
 
 
 my_number = input("Enter a number: ")
-my_number = int(my_number)
-print(f"Your number is {my_number}")
+my_number = float(my_number)
 my_number = my_number / 2
-print(f"half of your number is {my_number}")
+print(f"Half of your number is {my_number}")
+my_number = my_number - my_number
+print(f"Oh no! Your number is gone! look: {my_number}")
+a=int(input(""))
+if (a>2):
+    print(f"yes")
 
-my_second_number = input("Enter a number: ")
-my_second_number = int(my_second_number)
-print(f"Your second number is {my_second_number}")
+my_string = input("Enter a number: ")
+my_number = float(my_string)
+if my_number > 67:
+  print("my_number is greater than 67")
+else:
+  print(f"my_number is NOT greater than 67")
+my_string = input("Enter a number: ")
+my_number = float(my_string)
+if my_number > 42:
+  print(f"my_number is greater than 42")
+else:
+  print(f"my_number is NOT greater than 42")

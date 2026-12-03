@@ -361,7 +361,7 @@
         <div id="solution" class="line-list drop-zone" aria-label="Program solution"></div>
       </section>
       <section class="panel" aria-labelledby="target-heading">
-        <div class="panel-title" id="target-heading">Descritption of output</div>
+        <div class="panel-title" id="target-heading">Description of output</div>
         <pre id="target-output"></pre>
         <div class="panel-title" id="output-heading">Your output</div>
         <pre id="output" aria-live="polite"></pre>
@@ -406,7 +406,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/runmode/runmode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
   <script>
-    const defaultSolution = `print(f{"Hello World"})`;
+    const defaultSolution = `print(f"Hello World")
+if(1<2):
+  print(f"All systems normal")`;
     const defaultTargetOutput = `Description goes here`;
     const pageParams = new URLSearchParams(window.location.search);
     const hideEmbed = pageParams.get("hideEmbed") === "1";
@@ -420,6 +422,7 @@
     embedOptions.hidden = hideEmbed;
     let correctLines = [];
     let allLines = [];
+    let hasIndentation = false;
     let targetOutput = "";
     let shuffledOrder = [];
     let problemConfigError = null;
@@ -510,14 +513,14 @@
         if (!rawLine.trim()) {
           return [];
         }
-        const leading = rawLine.match(/^[\t ]*/)[0].replace(/\t/g, "    ");
-        if (leading.length % 4 !== 0) {
-          throw new Error("Use indentation in multiples of four spaces in the solution code.");
+        const leading = rawLine.match(/^[\t ]*/)[0].replace(/\t/g, "  ");
+        if (leading.length % 2 !== 0) {
+          throw new Error("Use indentation in multiples of two spaces in the solution code.");
         }
         const parsed = splitInlineComment(rawLine.trimStart());
         return [{
           code: parsed.code.trimStart(),
-          indent: leading.length / 4,
+          indent: leading.length / 2,
           comment: parsed.comment,
           distractor: false
         }];
@@ -530,14 +533,14 @@
         if (!rawLine.trim()) {
           return [];
         }
-        const leading = rawLine.match(/^[\t ]*/)[0].replace(/\t/g, "    ");
-        if (leading.length % 4 !== 0) {
-          throw new Error("Use indentation in multiples of four spaces for distractor lines.");
+        const leading = rawLine.match(/^[\t ]*/)[0].replace(/\t/g, "  ");
+        if (leading.length % 2 !== 0) {
+          throw new Error("Use indentation in multiples of two spaces for distractor lines.");
         }
         const parsed = splitInlineComment(rawLine.trimStart());
         return [{
           code: parsed.code.trimStart(),
-          indent: leading.length / 4,
+          indent: leading.length / 2,
           comment: parsed.comment,
           distractor: true
         }];
@@ -562,6 +565,9 @@
     authorOutput.value = configuredOutput;
     try {
       correctLines = parseSolution(configuredSolution);
+      hasIndentation = correctLines.some((block) =>
+        block.lines.some((line) => line.expectedIndent > 0)
+      );
       allLines = correctLines.concat(parseDistractors(configuredDistractors));
       targetOutput = configuredOutput;
       shuffledOrder = shuffle(allLines.map((_, index) => index));
@@ -636,6 +642,7 @@
     }
 
     function moveLine(line, destination, before = null) {
+      line.classList.remove("is-dragging");
       destination.insertBefore(line, before);
       updateLineText(line);
       updateLineActions(line);
@@ -722,16 +729,16 @@
     function updateLineActions(line) {
       const actions = line.querySelector(".line-actions");
       actions.replaceChildren();
-      if (line.parentElement !== solution) {
+      if (line.parentElement !== solution || !hasIndentation) {
         return;
       }
 
       actions.append(
-        makeAction("Outdent", "Decrease indentation", () => {
+        makeAction("<<", "Decrease indentation", () => {
           line.dataset.indent = String(Math.max(0, Number(line.dataset.indent) - 1));
           updateLineText(line);
         }),
-        makeAction("Indent", "Increase indentation", () => {
+        makeAction(">>", "Increase indentation", () => {
           line.dataset.indent = String(Math.min(8, Number(line.dataset.indent) + 1));
           updateLineText(line);
         })
@@ -741,14 +748,15 @@
     function updateLineText(line) {
       const index = Number(line.dataset.lineIndex);
       const baseIndent = line.parentElement === solution ? Number(line.dataset.indent) : 0;
+      const codeText = line.querySelector(".code-text");
+      codeText.style.paddingLeft = `${baseIndent * 2}ch`;
       const source = allLines[index].lines.map((blockLine) => {
-        const indent = baseIndent + blockLine.indent;
         const visibleCode = allLines[index].comment
           ? blockLine.code
           : (blockLine.comment ? `${blockLine.code} ${blockLine.comment}` : blockLine.code);
-        return "    ".repeat(indent) + visibleCode;
+        return "  ".repeat(blockLine.indent) + visibleCode;
       }).join("\n");
-      renderPythonCode(line.querySelector(".code-text"), source);
+      renderPythonCode(codeText, source);
     }
 
     function installLine(line, container) {
@@ -809,7 +817,7 @@
         const index = Number(line.dataset.lineIndex);
         const baseIndent = Number(line.dataset.indent);
         return allLines[index].lines.map((blockLine) => {
-          const indent = "    ".repeat(baseIndent + blockLine.indent);
+          const indent = "  ".repeat(baseIndent + blockLine.indent);
           if (allLines[index].comment) {
             return indent + blockLine.code;
           }
@@ -864,6 +872,9 @@
         if (correctLines.length === 0) {
           throw new Error("Add at least one solution line.");
         }
+        hasIndentation = correctLines.some((block) =>
+          block.lines.some((line) => line.expectedIndent > 0)
+        );
         allLines = correctLines.concat(parseDistractors(authorDistractors.value));
         targetOutput = authorOutput.value.replace(/\r\n?/g, "\n");
         document.getElementById("target-output").textContent = targetOutput;
